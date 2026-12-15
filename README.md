@@ -61,8 +61,7 @@ soothing level at each moment. From those:
 - Data lives in the page's memory until you reload. Nothing is written to disk,
   nothing is uploaded, nothing is logged to the console.
 
-The export folder itself is kept out of this repo on purpose, and this repo
-should not be pushed anywhere.
+The export folder itself is kept out of this repo on purpose.
 
 ## Known limits
 
