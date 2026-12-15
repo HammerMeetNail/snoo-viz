@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Snoo sleep</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: #f8fafc;
+    color: #0f172a;
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    font-size: 14px;
+  }
+  main { max-width: 1100px; margin: 0 auto; padding: 24px; }
+  h1 { font-size: 22px; margin: 0 0 16px; }
+  h2 { font-size: 16px; margin: 0 0 12px; }
+  p { margin: 8px 0; }
+  code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; background: #f1f5f9; padding: 1px 4px; border-radius: 4px; }
+
+  .card {
+    background: #fff;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    padding: 16px 20px;
+    margin-bottom: 16px;
+  }
+  [hidden] { display: none !important; }
+  .grey { color: #64748b; }
+  .num, table { font-variant-numeric: tabular-nums; }
+
+  .about { color: #475569; max-width: 880px; margin: 0 4px 16px; }
+
+  /* Load card */
+  .pick-row { display: flex; align-items: center; gap: 12px; margin: 10px 0; flex-wrap: wrap; }
+  .btn {
+    display: inline-block; background: #fff; border: 1px solid #cbd5e1;
+    border-radius: 6px; padding: 6px 14px; font: inherit; color: #0f172a;
+    cursor: pointer; text-decoration: none;
+  }
+  .btn:hover { background: #f1f5f9; }
+  .visually-hidden {
+    position: absolute; width: 1px; height: 1px; overflow: hidden;
+    clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap;
+  }
+  .error {
+    color: #b91c1c; background: #fef2f2; border: 1px solid #fecaca;
+    border-radius: 6px; padding: 8px 12px; margin-top: 10px;
+  }
+  .note { color: #92400e; background: #fffbeb; border: 1px solid #fde68a; border-radius: 6px; padding: 8px 12px; margin-top: 10px; }
+  #birth-prompt { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+  #birth-date { font: inherit; padding: 5px 8px; border: 1px solid #cbd5e1; border-radius: 6px; }
+
+  /* Summary */
+  .kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .kpi { border: 1px solid #e2e8f0; border-radius: 8px; padding: 10px 14px; }
+  .kpi-label { color: #64748b; font-size: 12px; }
+  .kpi-value { font-size: 24px; font-weight: 600; font-variant-numeric: tabular-nums; margin: 2px 0; }
+  .kpi-sub { color: #64748b; font-size: 12px; }
+
+  /* Charts */
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; margin-bottom: 10px; font-size: 12px; color: #475569; }
+  .legend .item { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+  .sw { display: inline-block; width: 12px; height: 12px; border-radius: 2px; border: 1px solid rgba(15, 23, 42, 0.08); flex: none; }
+  svg { display: block; width: 100%; height: auto; }
+  #sleep-svg { overflow: visible; } /* lets the edge "12:00" labels show inside the card padding */
+  svg text { font-size: 10px; fill: #475569; }
+  svg text.tick { font-size: 11px; }
+  svg text.chart-title { font-size: 12px; font-weight: 600; fill: #0f172a; }
+  .trend-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+
+  /* Tables */
+  table { border-collapse: collapse; width: 100%; }
+  th, td { text-align: left; padding: 5px 16px 5px 0; border-bottom: 1px solid #eef2f7; vertical-align: top; }
+  th { font-weight: 600; color: #475569; font-size: 12px; }
+  tr.total-row td { border-bottom: none; border-top: 1px solid #cbd5e1; font-weight: 600; }
+  #night-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+
+  footer { color: #64748b; font-size: 12px; padding: 4px 4px 24px; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Snoo sleep</h1>
+    <section class="card" id="load-card">
+      <p>Choose the unzipped Snoo export folder (the one named <code>personal-data</code>).</p>
+      <div id="load-controls">
+        <div class="pick-row">
+          <label class="btn" for="pick-folder">Choose folder</label>
+          <input class="visually-hidden" type="file" id="pick-folder" webkitdirectory multiple>
+        </div>
+        <div class="pick-row">
+          <span class="grey">or choose the CSV files</span>
+          <label class="btn" for="pick-files">Choose files</label>
+          <input class="visually-hidden" type="file" id="pick-files" accept=".csv,text/csv" multiple>
+        </div>
+      </div>
+      <div class="error" id="load-error" role="alert" hidden></div>
+      <div class="note" id="load-note" hidden></div>
+      <div id="birth-prompt" hidden>
+        <label for="birth-date">Birth date</label>
+        <input type="date" id="birth-date">
+        <button class="btn" id="birth-continue" type="button">Continue</button>
+      </div>
+      <p id="loaded-line" hidden></p>
+    </section>
+  </header>
+
+  <section id="about" class="about" hidden>
+    <p>The Snoo records time spent in the bassinet, not sleep itself, and naps mostly happened
+    elsewhere, so this shows nights. Back-to-back sessions less than 10 minutes apart count as
+    one sleep, and stretches under 5 minutes are left out. Ages are counted from the birth
+    date. Grey rows are nights with no Snoo data.</p>
+  </section>
+
+  <section class="card" id="summary-card" hidden><h2>Summary</h2><div class="kpis" id="summary"></div></section>
+
+  <section class="card" id="chart-card" hidden>
+    <h2>Sleep chart</h2>
+    <div class="legend" id="chart-legend"></div>
+    <div id="chart"></div>
+  </section>
+
+  <section class="card" id="night-card" hidden>
+    <div id="night-head"><h2 id="night-title"></h2><button class="btn" id="night-close" type="button">Close</button></div>
+    <div id="night-body"></div>
+  </section>
+
+  <section class="card" id="trends-card" hidden><h2>Weekly trends</h2><div class="trend-grid" id="trends"></div></section>
+
+  <section class="card" id="soothing-card" hidden>
+    <h2>Soothing per night (average minutes) and timeouts</h2>
+    <div id="soothing"></div>
+    <div class="legend" id="soothing-legend"></div>
+  </section>
+
+  <section class="card" id="settings-card" hidden><h2>Settings history</h2><div id="settings"></div></section>
+
+  <section class="card" id="growth-card" hidden><h2>Growth</h2><div id="growth"></div></section>
+
+  <footer>Everything stays in this browser tab. Nothing is uploaded. Reload the page to clear it.</footer>
+</main>
+<script src="snoo-core.js"></script>
+<script src="snoo-ui.js"></script>
+</body>
+</html>
